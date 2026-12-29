@@ -127,6 +127,7 @@ class HarnessSettings(BaseModel):
 class ReportSettings(BaseModel):
     """Report defaults."""
 
+    # Deprecated. Continue parsing legacy files, but reports use system_zone().
     timezone: str = "Asia/Taipei"
     output_directory: Path = Path("reports")
     # A comma-separated string, not `list[str]`: a list cannot be validated or

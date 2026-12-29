@@ -846,6 +846,17 @@ def test_config_list_shows_the_value_in_force_and_its_source(monkeypatch, tmp_pa
     )
     assert "UTC" in timezone_row
     assert "environment" in timezone_row
+    assert "report.timezone is deprecated" in result.stderr
+
+
+def test_config_list_omits_the_unused_timezone_default(monkeypatch) -> None:
+    monkeypatch.delenv("IIWI_REPORT__TIMEZONE", raising=False)
+    monkeypatch.setenv("COLUMNS", "200")
+    result = CliRunner().invoke(cli.app, ["config", "list"])
+
+    assert result.exit_code == 0
+    assert "report.timezone" not in result.stdout
+    assert "report.timezone" not in result.stderr
 
 
 def test_help_lists_the_config_command() -> None:
@@ -946,7 +957,13 @@ def test_config_set_accepts_a_known_timezone(monkeypatch, tmp_path) -> None:
     result = CliRunner().invoke(cli.app, ["config", "set", "report.timezone", "UTC"])
 
     assert result.exit_code == 0
+    assert "report.timezone is deprecated" in result.stderr
     assert cli._load_settings().report.timezone == "UTC"
+
+    removed = CliRunner().invoke(cli.app, ["config", "unset", "report.timezone"])
+    assert removed.exit_code == 0
+    assert "system timezone" in removed.stdout
+    assert "Asia/Taipei" not in removed.stdout
 
 
 # A negative value needs `--` to reach the command at all; typer would read a
@@ -1185,17 +1202,17 @@ def test_config_set_with_a_value_still_works_without_a_terminal(monkeypatch, tmp
     assert cli._load_settings().harnesses.opencode.cli.model == "deepseek-r1"
 
 
-def test_config_init_walks_every_setting_and_writes_only_the_answers(
+def test_config_init_skips_the_ignored_timezone_and_writes_only_the_answers(
     monkeypatch, tmp_path
 ) -> None:
     path = tmp_path / "config.env"
     monkeypatch.setenv("IIWI_CONFIG_FILE", str(path))
     monkeypatch.delenv("IIWI_HARNESSES__OPENCODE__CLI__MODEL", raising=False)
-    monkeypatch.delenv("IIWI_REPORT__TIMEZONE", raising=False)
+    monkeypatch.delenv("IIWI_REPORT__OUTPUT_DIRECTORY", raising=False)
     _as_a_terminal(monkeypatch)
-    settings = config_store.setting_keys()
+    settings = [s for s in config_store.setting_keys() if s.key != "report.timezone"]
     answers = {
-        "report.timezone": "Europe/Berlin",
+        "report.output_directory": "local-reports",
         "harnesses.opencode.cli.model": "deepseek-r1",
     }
     keystrokes = "".join(f"{answers.get(setting.key, '')}\n" for setting in settings)
@@ -1203,11 +1220,11 @@ def test_config_init_walks_every_setting_and_writes_only_the_answers(
     result = CliRunner().invoke(cli.app, ["config", "init"], input=keystrokes)
 
     assert result.exit_code == 0, result.stdout
-    # Every setting was offered, not just the two that were answered.
+    assert "report.timezone" not in result.stdout
     for setting in settings:
         assert setting.key in result.stdout
     assert config_store.stored_values(path) == {
-        "IIWI_REPORT__TIMEZONE": "Europe/Berlin",
+        "IIWI_REPORT__OUTPUT_DIRECTORY": "local-reports",
         "IIWI_HARNESSES__OPENCODE__CLI__MODEL": "deepseek-r1",
     }
     assert "Wrote 2 settings" in result.stdout

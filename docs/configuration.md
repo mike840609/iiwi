@@ -18,8 +18,8 @@ shell it was set in:
 
 ```bash
 iiwi config path                        # where the file is
-iiwi config list                        # every setting, value, and source
-iiwi config init                        # walk through every setting
+iiwi config list                        # settings, values, and sources
+iiwi config init                        # walk through available settings
 iiwi config set narrator.model deepseek-r1   # write one setting
 iiwi config set narrator.model               # ask for the value
 iiwi config set narrator.model ""            # empty: back to the default
@@ -28,15 +28,14 @@ iiwi config unset narrator.model             # same thing, spelled out
 
 ## Setting values interactively
 
-`iiwi config init` walks through every setting in turn, showing the value in
+`iiwi config init` walks through the available settings, showing the value in
 force in brackets:
 
 ```
 $ iiwi config init
 Settings file: /home/dev/.config/iiwi/config.env
 Press Enter to keep the value in brackets. Every setting is optional.
-report.timezone [Asia/Taipei]:
-llm.model [gpt-5-mini]: gpt-5
+report.output_directory [reports]: weekly
 Wrote 1 setting to /home/dev/.config/iiwi/config.env
 ```
 
@@ -53,14 +52,13 @@ Both need a terminal. In a pipeline or in CI there is nobody to answer, so they 
 with code 3 rather than reading from stdin; pass the value as an argument there.
 
 The interactive menu's **Settings** entry opens a full-screen editor in the
-same style as the rest of the menu: every setting is a row showing its
+same style as the rest of the menu: each row shows a setting and its
 current value. Choice rows (booleans, the Quick Review report type, and the
 harness source) list every option separated by ` / `, with the choice in
 force highlighted; `←→` cycles them. Free-text rows (model, paths, numbers,
 `exclude_repositories`) open an inline editor on Enter, pre-filled with the
 current value — Enter keeps it, an empty value restores the default, Esc
-cancels. The timezone row cycles a shortlist of common zones; Enter types
-any IANA zone. Values set by an `IIWI_*` environment variable are shown
+cancels. Values set by an `IIWI_*` environment variable are shown
 with an `[environment]` tag and cannot be edited from the file. Every
 change is written to the settings file immediately; `config list` reflects
 it right away.
@@ -68,7 +66,7 @@ it right away.
 Keys are the lowercase, dot-separated form of the variable name, so
 `IIWI_HARNESSES__OPENCODE__CLI__MODEL` is `harnesses.opencode.cli.model` and
 `IIWI_HARNESSES__OPENCODE__CLI__EXECUTABLE` is
-`harnesses.opencode.cli.executable`. `config list` shows every setting's key, its
+`harnesses.opencode.cli.executable`. `config list` shows each listed setting's key, its
 current value, whether that value came from the environment, the file, or the default,
 and what the default is.
 
@@ -255,9 +253,13 @@ way to notice it had changed. Deleting the file is always safe.
 
 ## Report settings
 
+Calendar weeks, daily windows and ISO timestamps without an offset use the
+system timezone. Explicit offsets are preserved. The former `report.timezone`
+setting is ignored. If `config list` shows it, run `iiwi config unset report.timezone`
+to remove it from the settings file or unset `IIWI_REPORT__TIMEZONE` in your shell.
+
 | Environment variable | Default | Purpose |
 |---|---|---|
-| `IIWI_REPORT__TIMEZONE` | `Asia/Taipei` | Calendar-week and naive ISO timestamp timezone. |
 | `IIWI_REPORT__OUTPUT_DIRECTORY` | `reports` | Default Markdown output directory. |
 | `IIWI_REPORT__EXCLUDE_REPOSITORIES` | `""` | Comma-separated repository ids to permanently leave out of every scan and report. |
 | `IIWI_REPORT__QUICK_REVIEW_REPORT_TYPE` | `manager` | Default Quick Review audience: `manager` or `engineering`. Manager defaults to Brief; Engineering defaults to Full unless Detail was explicitly changed. |
@@ -340,7 +342,7 @@ iiwi report --period last-week --no-llm
 For each setting, Iiwi takes the environment variable, then the settings file,
 then the default. CLI period and output options apply to the current invocation only
 and override the settings that back them. Environment settings provide defaults for
-harness execution, timezone, output directory, and the narrator invocation.
+harness execution, output directory, and the narrator invocation.
 
 ## OpenCode export privacy
 

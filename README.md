@@ -104,7 +104,7 @@ Run `iiwi --help` for the rest, or see the
 
 You can start using Iiwi without changing any settings.
 
-If you want to change things such as the model, timezone, paths, or defaults, use:
+If you want to change things such as the model, paths, or defaults, use:
 
 ```bash
 iiwi config init                  # walk through the settings
