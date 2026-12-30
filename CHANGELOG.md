@@ -4,6 +4,12 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+- Reports now use the real system timezone. Machines in zones such as
+  Asia/Taipei, Asia/Tokyo and America/Los_Angeles silently fell back to UTC,
+  and some others got a fixed offset that ignored daylight saving, which
+  shifted calendar weeks, daily windows and `--since`/`--until` timestamps
+  without an offset.
+
 ## 0.16.1 - 2026-09-09
 
 - Security redaction now catches prefixed/suffixed env-style secret

@@ -1,33 +1,26 @@
 """Application configuration models."""
 
-from datetime import datetime
+from datetime import UTC, datetime, tzinfo
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from tzlocal import get_localzone
 
 from iiwi.models.report_options import ReportType
 
 
-def system_zone() -> ZoneInfo:
-    """System local timezone as a ZoneInfo, falling back to UTC."""
+def system_zone() -> tzinfo:
+    """System local timezone, by IANA name so past dates get their own DST offset."""
 
-    tzinfo = datetime.now().astimezone().tzinfo
-    if isinstance(tzinfo, ZoneInfo):
-        return tzinfo
-    if tzinfo is not None:
-        try:
-            return ZoneInfo(str(tzinfo))
-        except Exception:
-            pass
-        key = getattr(tzinfo, "key", None)
-        if isinstance(key, str):
-            try:
-                return ZoneInfo(key)
-            except Exception:
-                pass
-    return ZoneInfo("UTC")
+    try:
+        return get_localzone()
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        # No usable IANA name, e.g. a POSIX `TZ=CST-8` or conflicting system
+        # files. The current offset is still local time; UTC would not be.
+        return datetime.now().astimezone().tzinfo or UTC
+
 
 # ponytail: one `opencode run`, one payload, so the ceiling is what a single
 # model call can still answer with strict JSON. Measured against a real
