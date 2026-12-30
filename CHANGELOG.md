@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+## 0.16.2 - 2026-12-30
+
+- Explicit legacy `report.timezone` settings now emit a deprecation notice.
+  New configuration flows omit the ignored field, while existing configuration
+  files still load and users can list, set or remove legacy values.
+- Resolve report dates using the system's IANA timezone (or an explicit
+  `TZ` setting), including daylight-saving rules; fall back to UTC when
+  the timezone cannot be resolved.
+
 ## 0.16.1 - 2026-09-09
 
 - Security redaction now catches prefixed/suffixed env-style secret
