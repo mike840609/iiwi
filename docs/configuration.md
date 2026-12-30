@@ -254,7 +254,10 @@ way to notice it had changed. Deleting the file is always safe.
 ## Report settings
 
 Calendar weeks, daily windows and ISO timestamps without an offset use the
-system timezone. Explicit offsets are preserved. The former `report.timezone`
+system timezone, including its daylight saving rules. An IANA name in `TZ`
+(for example, `TZ=Asia/Taipei`) takes precedence over the host setting.
+If the timezone cannot be resolved, iiwi uses UTC. Explicit offsets are
+preserved. The former `report.timezone`
 setting is ignored. If `config list` shows it, run `iiwi config unset report.timezone`
 to remove it from the settings file or unset `IIWI_REPORT__TIMEZONE` in your shell.
 
