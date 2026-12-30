@@ -79,12 +79,32 @@ def test_load_settings_warns_only_once_per_process_across_repeated_calls(
     assert captured.err.count("harnesses.opencode.cli.model") == 1
 
 
+@pytest.mark.parametrize("source", ["environment", "file"])
+def test_explicit_report_timezone_warns_once_even_when_equal_to_the_old_default(
+    source: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("IIWI_REPORT__TIMEZONE", raising=False)
+    if source == "file":
+        config_store.set_value("report.timezone", "Asia/Taipei")
+    else:
+        monkeypatch.setenv("IIWI_REPORT__TIMEZONE", "Asia/Taipei")
+
+    assert cli._load_settings().report.timezone == "Asia/Taipei"
+    cli._load_settings()
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.count("report.timezone is deprecated") == 1
+    assert "system timezone" in captured.err
+
+
 def test_load_settings_is_silent_when_no_deprecated_key_is_set(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.delenv("IIWI_HARNESSES__OPENCODE__CLI__MODEL", raising=False)
     monkeypatch.delenv("IIWI_HARNESSES__OPENCODE__CLI__RUN_TIMEOUT_SECONDS", raising=False)
+    monkeypatch.delenv("IIWI_REPORT__TIMEZONE", raising=False)
 
     cli._load_settings()
 

@@ -1,33 +1,29 @@
 """Application configuration models."""
 
-from datetime import datetime
+import os
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from tzlocal import get_localzone
 
 from iiwi.models.report_options import ReportType
 
 
 def system_zone() -> ZoneInfo:
-    """System local timezone as a ZoneInfo, falling back to UTC."""
+    """Resolve local calendar rules, falling back to UTC if unavailable."""
 
-    tzinfo = datetime.now().astimezone().tzinfo
-    if isinstance(tzinfo, ZoneInfo):
-        return tzinfo
-    if tzinfo is not None:
-        try:
-            return ZoneInfo(str(tzinfo))
-        except Exception:
-            pass
-        key = getattr(tzinfo, "key", None)
-        if isinstance(key, str):
-            try:
-                return ZoneInfo(key)
-            except Exception:
-                pass
-    return ZoneInfo("UTC")
+    # Read TZ before tzlocal's cached system lookup. An abbreviation from
+    # datetime.astimezone() can be ambiguous or lose the zone's DST rules.
+    name = os.environ.get("TZ", "").removeprefix(":")
+    try:
+        if name and not os.path.isabs(name):
+            return ZoneInfo(name)
+        return get_localzone()
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        return ZoneInfo("UTC")
+
 
 # ponytail: one `opencode run`, one payload, so the ceiling is what a single
 # model call can still answer with strict JSON. Measured against a real
@@ -127,6 +123,7 @@ class HarnessSettings(BaseModel):
 class ReportSettings(BaseModel):
     """Report defaults."""
 
+    # Deprecated. Continue parsing legacy files, but reports use system_zone().
     timezone: str = "Asia/Taipei"
     output_directory: Path = Path("reports")
     # A comma-separated string, not `list[str]`: a list cannot be validated or

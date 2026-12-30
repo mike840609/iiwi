@@ -113,6 +113,7 @@ app = typer.Typer(
 _DEPRECATED_KEYS = {
     "harnesses.opencode.cli.model": "narrator.model",
     "harnesses.opencode.cli.run_timeout_seconds": "narrator.timeout_seconds",
+    "report.timezone": "the system timezone (reports ignore this setting)",
 }
 
 # Module-level, not per-call: the interactive layer calls _load_settings on
@@ -121,6 +122,10 @@ _DEPRECATED_KEYS = {
 # gets this notice painted over the TUI on almost every action instead of
 # exactly once.
 _deprecation_notice_emitted = False
+
+
+def _deprecation_notice(key: str) -> None:
+    typer.echo(f"Note: {key} is deprecated; use {_DEPRECATED_KEYS[key]}.", err=True)
 
 
 def _warn_about_deprecated_keys(settings: AppSettings) -> None:
@@ -139,13 +144,12 @@ def _warn_about_deprecated_keys(settings: AppSettings) -> None:
         in_use.append("harnesses.opencode.cli.model")
     if "run_timeout_seconds" in cli_settings.model_fields_set:
         in_use.append("harnesses.opencode.cli.run_timeout_seconds")
+    if "timezone" in settings.report.model_fields_set:
+        in_use.append("report.timezone")
     if not in_use:
         return
     for key in in_use:
-        typer.echo(
-            f"Note: {key} is deprecated; use {_DEPRECATED_KEYS[key]}.",
-            err=True,
-        )
+        _deprecation_notice(key)
     _deprecation_notice_emitted = True
 
 
@@ -1006,7 +1010,7 @@ def config_path() -> None:
 
 @config_app.command("list")
 def config_list() -> None:
-    """Show every setting, the value in force, and where it comes from."""
+    """Show settings, their values and where they come from."""
 
     path = config_store.config_file_path()
     try:
@@ -1014,10 +1018,17 @@ def config_list() -> None:
     except ConfigurationError as exc:
         _handle_expected_error(exc, code=3)
         return
+    # Keep explicit legacy values visible so users can find and remove them.
+    rows = tuple(row for row in rows if row.key != "report.timezone" or row.source != "default")
+    if any(row.key == "report.timezone" for row in rows):
+        _deprecation_notice("report.timezone")
     ConsoleReporter().settings_table(rows, path=path)
 
 
 def _default_restored(setting: config_store.SettingKey, removed: bool) -> str:
+    if setting.key == "report.timezone":
+        action = f"Removed {setting.key}" if removed else f"{setting.key} was not set"
+        return f"{action}. Reports use the system timezone."
     if removed:
         return f"Removed {setting.key}; using default: {setting.default}"
     return f"{setting.key} was not set; already using default: {setting.default}"
@@ -1098,7 +1109,7 @@ def _ask_for_value(setting: config_store.SettingKey, current: str) -> str | None
 
 @config_app.command("init")
 def config_init() -> None:
-    """Walk every setting, keeping what is in force unless you type a new value."""
+    """Walk available settings, keeping current values unless you type new ones."""
 
     reporter = ConsoleReporter()
     path = config_store.config_file_path()
@@ -1113,6 +1124,8 @@ def config_init() -> None:
         )
         current = _values_in_force(path)
         for setting in config_store.setting_keys():
+            if setting.key == "report.timezone":
+                continue
             answer = _ask_for_value(setting, current.get(setting.key, setting.default))
             if answer is None:
                 continue
@@ -1158,6 +1171,8 @@ def config_set(
             reporter.message(_default_restored(setting, removed))
         else:
             setting = config_store.set_value(key, value, path=path)
+            if setting.key == "report.timezone":
+                _deprecation_notice(setting.key)
             reporter.message(f"{setting.key} = {value} ({path})")
     except ConfigurationError as exc:
         _handle_expected_error(exc, code=3)
