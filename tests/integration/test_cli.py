@@ -281,6 +281,24 @@ def test_report_rejects_a_reversed_custom_range() -> None:
     assert "Traceback" not in result.stdout + result.stderr
 
 
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["--since", "not-a-date"],
+        ["--days", "1000000"],
+        ["--days", "1000000000"],
+    ],
+)
+def test_scan_rejects_invalid_time_selection_input(arguments: list[str]) -> None:
+    result = runner.invoke(
+        cli.app,
+        ["scan", *arguments, "--harness", "opencode"],
+    )
+
+    assert result.exit_code == 2
+    assert "Traceback" not in result.stdout + result.stderr
+
+
 def test_scan_accepts_a_valid_aware_custom_range(tmp_path: Path) -> None:
     result = runner.invoke(
         cli.app,
