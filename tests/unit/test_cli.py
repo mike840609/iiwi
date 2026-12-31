@@ -1012,6 +1012,49 @@ def test_resolve_period_rejects_a_since_in_the_future() -> None:
         _resolve_custom_range(since="2026-08-20T00:00:00")
 
 
+def _resolve_days(days: int) -> DateRange:
+    """Resolve a `--days` range against a fixed clock in the system timezone."""
+
+    from iiwi.config import system_zone
+
+    return cli._resolve_period(
+        days=days,
+        period=None,
+        since=None,
+        until=None,
+        now=datetime(2026, 8, 15, 12, 0, tzinfo=system_zone()),
+    )
+
+
+@pytest.mark.parametrize("days", [1_000_000, 1_000_000_000])
+def test_resolve_period_rejects_days_outside_supported_date_range(days: int) -> None:
+    import typer
+
+    with pytest.raises(typer.BadParameter, match="outside the supported date range"):
+        _resolve_days(days)
+
+
+def test_ask_period_reprompts_after_overflowing_days(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    answers = iter(["2", "1000000", "7"])
+    prompts: list[str] = []
+
+    def prompt(text: str) -> str:
+        prompts.append(text)
+        return next(answers)
+
+    monkeypatch.setattr(cli, "_prompt", prompt)
+    now = datetime(2026, 8, 15, 12, 0, tzinfo=UTC)
+
+    period = cli._ask_period(now=now)
+
+    assert period == DateRange.from_days(days=7, now=now)
+    assert prompts.count("Days [7]") == 2
+    assert "outside the supported date range" in capsys.readouterr().out
+
+
 def test_resolve_period_attaches_the_timezone_to_a_naive_range() -> None:
     from datetime import datetime
 

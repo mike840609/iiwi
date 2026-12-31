@@ -211,7 +211,10 @@ def _resolve_period(
     if days is not None:
         if days < 1:
             raise typer.BadParameter("--days must be at least 1")
-        return DateRange.from_days(days=days, now=now)
+        try:
+            return DateRange.from_days(days=days, now=now)
+        except ValueError as exc:
+            raise typer.BadParameter("--days is outside the supported date range") from exc
     if period is not None:
         if period != "last-week":
             raise typer.BadParameter("--period accepts only 'last-week'")
@@ -1327,7 +1330,11 @@ def _ask_period(*args, **kwargs) -> DateRange:
         if answer == "1":
             return DateRange.previous_week(now=now)
         if answer == "2":
-            return DateRange.from_days(days=_ask_int("Days", default=7), now=now)
+            while True:
+                try:
+                    return DateRange.from_days(days=_ask_int("Days", default=7), now=now)
+                except ValueError as exc:
+                    typer.echo(f"  {exc}")
         if answer == "3":
             default_since = (now - timedelta(days=7)).isoformat()
             since = _prompt(f"Since [{default_since}]") or default_since

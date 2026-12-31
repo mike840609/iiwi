@@ -27,7 +27,11 @@ class DateRange(BaseModel):
             raise ValueError("days must be at least 1")
         if now.tzinfo is None:
             raise ValueError("now must be timezone-aware")
-        return cls(since=now - timedelta(days=days), until=now)
+        try:
+            since = now - timedelta(days=days)
+        except OverflowError as exc:
+            raise ValueError("days is outside the supported date range") from exc
+        return cls(since=since, until=now)
 
     @classmethod
     def previous_week(cls, *, now: datetime) -> DateRange:

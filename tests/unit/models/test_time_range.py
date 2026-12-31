@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -15,6 +15,25 @@ def test_from_days_returns_half_open_range() -> None:
 
     assert period.since == datetime(2026, 7, 22, 20, 0, tzinfo=TZ)
     assert period.until == now
+
+
+@pytest.mark.parametrize("days", [1_000_000, 1_000_000_000])
+def test_from_days_rejects_overflow_as_value_error(days: int) -> None:
+    now = datetime(2026, 7, 29, 20, 0, tzinfo=TZ)
+
+    with pytest.raises(ValueError, match="outside the supported date range"):
+        DateRange.from_days(days=days, now=now)
+
+
+def test_from_days_accepts_a_range_reaching_datetime_min() -> None:
+    now = datetime.min.replace(tzinfo=UTC) + timedelta(days=1)
+
+    period = DateRange.from_days(days=1, now=now)
+
+    assert period.since == datetime.min.replace(tzinfo=UTC)
+    assert period.until == now
+    with pytest.raises(ValueError, match="outside the supported date range"):
+        DateRange.from_days(days=2, now=now)
 
 
 def test_previous_week_is_monday_to_monday() -> None:
